@@ -19,10 +19,10 @@ If you have ideas for new features or enhancements, feel free to submit them as 
 If you'd like to contribute directly to the codebase, you can submit a pull request (PR) with your changes. Here's how:
 
 1. Fork the repository to your GitHub account.
-2. Create a new branch from the `master` branch for your changes.
+2. Create a new branch from the `main` branch for your changes.
 3. Make your desired changes and commit them to your branch.
 4. Test your changes thoroughly to ensure they work as expected.
-5. Push your branch to your fork and open a new PR against the `master` branch of the original repository.
+5. Push your branch to your fork and open a new PR against the `main` branch of the original repository.
 6. Provide a clear description of your changes in the PR, including any relevant context or background information.
 
 Our team will review your PR and provide feedback as needed. Once your changes are approved, they will be merged into the main codebase.
