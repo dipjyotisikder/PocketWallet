@@ -200,7 +200,7 @@ Payment creation is the **first step** in the complete payment flow. This initia
 - **Intent** - Payment intent (use "sale" for standard payments)
 - **Currency** - Currency code (use "BDT" for Bangladesh Taka)
 
-For more details, refer to the [official Bkash documentation](https://developer.bka.sh/docs/create-payment-2#section-request-parameters).
+For more details, refer to the [official Bkash documentation](https://developer.bka.sh/docs/create-payment-3#body-parameters).
 
 #### Example Request
 
