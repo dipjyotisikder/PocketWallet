@@ -1,58 +1,124 @@
-# PocketWallet Contribution Guide
-PocketWallet is an open-source project aimed at providing seamless integration with e-wallet systems like Bkash, Nagad, etc.
-To contribute to PocketWallet, you'll need a good understanding of .NET development, C#, and familiarity with RESTful APIs.
+<div align="center">
 
-## Table of Contents
+<img src="PocketWallet.Bkash/icon.png" alt="PocketWallet" width="84">
 
-1. [Getting Started](#getting-started)
-2. [Making Your First Contribution](#making-your-first-contribution)
-3. [Code Style and Guidelines](#code-style-and-guidelines)
-4. [Submitting Your Contribution](#submitting-your-contribution)
-5. [Code of Conduct](#code-of-conduct)
-6. [Contact Us](#contact-us)
+# PocketWallet
 
-## 1. Getting Started <a name="getting-started"></a>
-To get started with PocketWallet, follow these steps:
+**bKash payments for .NET in a few lines: create, execute, query and refund through one typed client, with tokens handled for you.**
 
-- Install .NET 6 SDK: [Download latest .NET SDK](https://dotnet.microsoft.com/en-us/download/dotnet/latest)
-- Clone the PocketWallet repository: `git clone https://github.com/dipjyotisikder/PocketWallet.git`
-- Navigate to the PocketWallet directory: `cd PocketWallet`
-- Now you can have a test with the API project provided along with it, or you can go ahead to contribute to this project.
+[![NuGet](https://img.shields.io/nuget/v/Dipjyoti.PocketWallet.Bkash?label=NuGet&color=004880)](https://www.nuget.org/packages/Dipjyoti.PocketWallet.Bkash)
+[![Downloads](https://img.shields.io/nuget/dt/Dipjyoti.PocketWallet.Bkash?label=downloads&color=0f766e)](https://www.nuget.org/packages/Dipjyoti.PocketWallet.Bkash)
+[![Build](https://github.com/dipjyotisikder/PocketWallet/actions/workflows/dotnet.yml/badge.svg)](https://github.com/dipjyotisikder/PocketWallet/actions/workflows/dotnet.yml)
+[![.NET Standard 2.0](https://img.shields.io/badge/.NET%20Standard-2.0-512BD4)](https://learn.microsoft.com/dotnet/standard/net-standard)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0f766e)](LICENSE)
 
-## 2. Making Your First Contribution <a name="making-your-first-contribution"></a>
+[Install](#install) · [Quick start](#quick-start) · [Payment flow](#payment-flow) · [Full guide](PocketWallet.Bkash/README.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
-Once you've set up your development environment, you're ready to make your first contribution. Here are some ways you can contribute:
+</div>
 
-- **Bug Fixes**: Find and fix bugs in the codebase.
-- **Feature Implementation**: Implement new features or enhancements.
-- **Documentation**: Improve existing documentation or add new documentation.
-- **Code Refactoring**: Refactor existing code to improve readability or performance.
+---
 
-For more information on how to contribute, refer to the [CONTRIBUTING.md](./CONTRIBUTING.md) file in the PocketWallet repository.
+## Why PocketWallet
 
-## 3. Code Style and Guidelines <a name="code-style-and-guidelines"></a>
+bKash's tokenized checkout API asks you to grant and refresh tokens, sign every call with the right headers, and translate its field names. PocketWallet does that part, so your code only says what it means: create a payment, execute it when bKash calls back, check it, refund it.
 
-PocketWallet follows certain coding conventions and guidelines to maintain code consistency and readability. Before contributing, make sure to familiarize yourself with these guidelines outlined in the [CONTRIBUTING.md](./CONTRIBUTING.md) file.
+- **One interface.** `IBkashPayment` with `Create`, `Execute`, `Query` and `Refund`.
+- **Tokens handled.** Grant and refresh happen inside the client; you never see them.
+- **No exceptions for business errors.** Every call returns `Result<T>`, with `IsSucceeded`, `Data` and a `Problem` that carries bKash's status code and message.
+- **Sandbox and production** from one switch, `ProductionMode`.
+- **Runs almost anywhere.** .NET Standard 2.0: .NET Framework 4.6.1+, .NET Core 2.0+, .NET 5 and later.
 
-## 4. Submitting Your Contribution <a name="submitting-your-contribution"></a>
+## Install
 
-When you're ready to submit your contribution, follow these steps:
+```bash
+dotnet add package Dipjyoti.PocketWallet.Bkash
+```
 
-1. Fork the PocketWallet repository.
-2. Create a new branch for your changes: `git checkout -b feature/your-feature-name`.
-3. Commit your changes: `git commit -am 'Add new feature'`.
-4. Push your changes to your fork: `git push origin feature/your-feature-name`.
-5. Create a pull request (PR) from your fork to the main PocketWallet repository.
+## Quick start
 
-For more detailed instructions on how to submit your contribution, refer to the [CONTRIBUTING.md](./CONTRIBUTING.md) file.
+Register the client with your merchant credentials:
 
-## 5. Code of Conduct <a name="code-of-conduct"></a>
+```csharp
+using PocketWallet.Bkash.DependencyInjection;
 
-PocketWallet is committed to fostering a welcoming and inclusive community. All contributors are expected to adhere to the [Code of Conduct](./CODE_OF_CONDUCT.md) when participating in the project.
+builder.Services.AddBkash(options =>
+{
+    options.MerchantUserName = builder.Configuration["Bkash:MerchantUserName"];
+    options.MerchantPassword = builder.Configuration["Bkash:MerchantPassword"];
+    options.AppKey           = builder.Configuration["Bkash:AppKey"];
+    options.AppSecret        = builder.Configuration["Bkash:AppSecret"];
+    options.ProductionMode   = false; // true for live payments
+});
+```
 
-## 6. Contact Us <a name="contact-us"></a>
+Create a payment and send the customer to bKash:
 
-If you have any questions or need assistance, feel free to reach out to us:
+```csharp
+using PocketWallet.Bkash;
 
-- Email: [dipjyotisikder@gmail.com](mailto:dipjyotisikder@gmail.com)
-- Issue Tracker: [PocketWallet Issue Tracker](https://github.com/dipjyotisikder/PocketWallet/issues)
+var result = await bkash.Create(new CreatePaymentCommand
+{
+    Amount = 500,
+    MerchantInvoiceNumber = "INV-1001",
+    CallbackURL = "https://yourshop.com/payments/bkash/callback",
+});
+
+if (result.IsSucceeded)
+    return Redirect(result.Data!.BkashURL);
+
+return BadRequest(result.Problem!.Message);
+```
+
+Execute it when bKash calls you back:
+
+```csharp
+[HttpGet("payments/bkash/callback")]
+public async Task<IActionResult> Callback(string paymentID, string status)
+{
+    if (status != "success")
+        return Redirect("/checkout/cancelled");
+
+    var result = await bkash.Execute(new ExecutePaymentCommand { PaymentId = paymentID });
+    return result.IsSucceeded ? Redirect("/checkout/done") : Redirect("/checkout/failed");
+}
+```
+
+## Payment flow
+
+```text
+Your app ──Create──▶ bKash ──BkashURL──▶ customer pays in bKash
+   ▲                                          │
+   └──────────── callback?paymentID&status ◀──┘
+Your app ──Execute──▶ bKash   (money moves only now)
+         ──Query────▶ bKash   (check any time)
+         ──Refund───▶ bKash   (full or partial)
+```
+
+The [full guide](PocketWallet.Bkash/README.md) covers every request and response, transaction statuses, refunds, callback options and troubleshooting.
+
+## Try the sample API
+
+The `PocketWallet` project is a small ASP.NET Core API with Swagger that calls every method.
+
+```bash
+git clone https://github.com/dipjyotisikder/PocketWallet.git
+cd PocketWallet/PocketWallet
+dotnet run
+```
+
+`appsettings.json` ships with **bKash's public sandbox credentials** (the ones bKash publishes for testing), so it works out of the box against the sandbox. They can't move real money. Put your own merchant credentials in [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) or environment variables, never in source control.
+
+## Roadmap
+
+| Provider | Status |
+|---|---|
+| bKash (tokenized checkout) | ✅ Released on NuGet |
+| Nagad | 🚧 In progress in `PocketWallet.Nagad`, not published yet |
+
+## Contributing
+
+Bug reports, fixes and new providers are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md), then open an issue or a pull request.
+
+## License
+
+[MIT](LICENSE) © Dipjyoti Sikder. bKash is a trademark of bKash Limited; this project is not affiliated with bKash.
